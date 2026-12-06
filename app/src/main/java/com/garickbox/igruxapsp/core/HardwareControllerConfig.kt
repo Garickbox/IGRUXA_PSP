@@ -67,7 +67,8 @@ object HardwareControllerConfig {
         val dev = event?.device ?: return 0
         if (!isRealGamepadEvent(event)) return 0
         val ids = InputDevice.getDeviceIds()
-        val realGamepads = ids.mapNotNull { InputDevice.getDevice(it) }
+        val realGamepads = ids.map { InputDevice.getDevice(it) }
+            .filterNotNull()
             .filter {
                 !it.isVirtual &&
                     ((it.sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
@@ -79,7 +80,7 @@ object HardwareControllerConfig {
     }
 
     fun countConnectedGamepads(): Int {
-        return InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }.count {
+        return InputDevice.getDeviceIds().map { InputDevice.getDevice(it) }.filterNotNull().count {
             !it.isVirtual &&
                 ((it.sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
                     (it.sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)
@@ -87,7 +88,7 @@ object HardwareControllerConfig {
     }
 
     fun getPrimaryGamepadName(): String? {
-        return InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }.firstOrNull {
+        return InputDevice.getDeviceIds().map { InputDevice.getDevice(it) }.filterNotNull().firstOrNull {
             !it.isVirtual &&
                 ((it.sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
                     (it.sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)

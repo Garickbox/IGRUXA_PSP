@@ -325,7 +325,8 @@ object RetroHostHelper {
 
         val devId = event.deviceId
         val port = InputDevice.getDeviceIds()
-            .mapNotNull { InputDevice.getDevice(it) }
+            .map { InputDevice.getDevice(it) }
+            .filterNotNull()
             .filter {
                 !it.isVirtual &&
                     ((it.sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
