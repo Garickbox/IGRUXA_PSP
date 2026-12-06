@@ -164,6 +164,6 @@ object ControllerRemapDialog {
             (dm.heightPixels * 0.84f).toInt().coerceAtMost(UiKit.dp(context, 580))
         )
         dialog.show()
-        firstRow?.post { firstRow.requestFocus() }
+        firstRow?.let { v -> v.post { v.requestFocus() } }
     }
 }

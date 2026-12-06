@@ -96,7 +96,7 @@ jobs:
         run: |
           VC=$((1 + ${{ github.run_number }}))
           VN="1.0.${{ github.run_number }}"
-          gradle assembleRelease -PversionCode="$VC" -PversionName="$VN" --no-daemon --stacktrace
+          gradle assembleRelease -PversionCode="$VC" -PversionName="$VN" --no-daemon --stacktrace --console=plain
 
       - name: Verify Signature and Prepare IGRUXA_PSP.apk
         run: |
