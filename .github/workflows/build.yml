@@ -109,25 +109,7 @@ jobs:
           RC=$?
           cat gradle_build.log
           if [ "$RC" -ne 0 ]; then
-            python3 - <<'PY_ERR'
-import pathlib, os
-txt = pathlib.Path("gradle_build.log").read_text(errors="replace")
-lines = txt.splitlines()
-err_lines = [l for l in lines if l.startswith("e: ") or "FAILURE:" in l or "Execution failed" in l or "Exception" in l or l.startswith("* What went wrong")]
-idx = next((i for i, l in enumerate(lines) if "FAILURE:" in l or l.startswith("e: ")), max(0, len(lines) - 40))
-block = lines[max(0, idx - 3):min(len(lines), idx + 35)]
-summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-if summary_path:
-    with open(summary_path, "a", encoding="utf-8") as sf:
-        sf.write("### Gradle Build Failure\n```text\n" + "\n".join(block) + "\n```\n")
-seen = []
-for l in err_lines + block:
-    s = l.strip()
-    if s and s not in seen:
-        seen.append(s)
-for s in seen[:25]:
-    print(f"::error::{s}")
-PY_ERR
+            python3 -c 'import os, pathlib; lines = pathlib.Path("gradle_build.log").read_text(errors="replace").splitlines(); errs = [l.strip() for l in lines if l.startswith("e: ") or "FAILURE:" in l or "Execution failed" in l or "* What went wrong" in l]; idx = next((i for i, l in enumerate(lines) if "FAILURE:" in l or l.startswith("e: ")), max(0, len(lines) - 40)); block = lines[max(0, idx - 3):min(len(lines), idx + 35)]; sp = os.environ.get("GITHUB_STEP_SUMMARY"); (open(sp, "a", encoding="utf-8").write("### Gradle Build Failure\n```text\n" + "\n".join(block) + "\n```\n") if sp else None); seen = []; [seen.append(s) for s in (errs + [x.strip() for x in block]) if s and s not in seen]; [print("::error::" + s) for s in seen[:25]]'
             exit "$RC"
           fi
 
