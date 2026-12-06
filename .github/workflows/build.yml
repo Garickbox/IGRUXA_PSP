@@ -62,7 +62,7 @@ jobs:
             echo "IGRUXA_PSP_KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
             echo "IGRUXA_PSP_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "IGRUXA_PSP_KEY_PASS=${KEY_PASS:-$KEYSTORE_PASS}" >> "$GITHUB_ENV"
-          elif [ -f "$KS_DEFAULT" ]; then
+          elif [ -f "$KS_DEFAULT" ] && keytool -list -keystore "$KS_DEFAULT" -storepass "igruxa-psp-release-key" -alias igruxapsp >/dev/null 2>&1; then
             echo "Using committed project keystore: $KS_DEFAULT"
             echo "IGRUXA_PSP_KEYSTORE_PATH=$PWD/$KS_DEFAULT" >> "$GITHUB_ENV"
             echo "IGRUXA_PSP_KEYSTORE_PASS=igruxa-psp-release-key" >> "$GITHUB_ENV"
@@ -70,6 +70,7 @@ jobs:
             echo "IGRUXA_PSP_KEY_PASS=igruxa-psp-release-key" >> "$GITHUB_ENV"
           else
             echo "Generating CI PKCS12 release keystore"
+            rm -f "$KS_DEFAULT"
             CI_PASS="igruxa-psp-release-key"
             keytool -genkeypair -v \
               -keystore "$KS_DEFAULT" \
@@ -92,11 +93,43 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Ensure Android SDK Licenses
+        run: |
+          SDKM="$(command -v sdkmanager || find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name sdkmanager 2>/dev/null | head -n1 || true)"
+          if [ -n "$SDKM" ]; then
+            yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          fi
+
       - name: Build Signed Release APK
         run: |
           VC=$((1 + ${{ github.run_number }}))
           VN="1.0.${{ github.run_number }}"
-          gradle assembleRelease -PversionCode="$VC" -PversionName="$VN" --no-daemon --stacktrace --console=plain
+          set +e
+          gradle assembleRelease -PversionCode="$VC" -PversionName="$VN" --no-daemon --stacktrace --console=plain > gradle_build.log 2>&1
+          RC=$?
+          cat gradle_build.log
+          if [ "$RC" -ne 0 ]; then
+            python3 - <<'PY_ERR'
+import pathlib, os
+txt = pathlib.Path("gradle_build.log").read_text(errors="replace")
+lines = txt.splitlines()
+err_lines = [l for l in lines if l.startswith("e: ") or "FAILURE:" in l or "Execution failed" in l or "Exception" in l or l.startswith("* What went wrong")]
+idx = next((i for i, l in enumerate(lines) if "FAILURE:" in l or l.startswith("e: ")), max(0, len(lines) - 40))
+block = lines[max(0, idx - 3):min(len(lines), idx + 35)]
+summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+if summary_path:
+    with open(summary_path, "a", encoding="utf-8") as sf:
+        sf.write("### Gradle Build Failure\n```text\n" + "\n".join(block) + "\n```\n")
+seen = []
+for l in err_lines + block:
+    s = l.strip()
+    if s and s not in seen:
+        seen.append(s)
+for s in seen[:25]:
+    print(f"::error::{s}")
+PY_ERR
+            exit "$RC"
+          fi
 
       - name: Verify Signature and Prepare IGRUXA_PSP.apk
         run: |
