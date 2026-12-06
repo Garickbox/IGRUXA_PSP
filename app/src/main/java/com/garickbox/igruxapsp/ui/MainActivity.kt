@@ -443,7 +443,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadCatalogAsync() {
-        catalogSourceText.text = "Загрузка: ${GameCatalogClient.getCustomRepo(this)}..."
+        val current = GameCatalogClient.getCustomRepo(this)
+        catalogSourceText.text = if ("gameroms.ru" in current.lowercase()) {
+            "Синхронизация с GameROMs.ru..."
+        } else {
+            "Загрузка: $current..."
+        }
         lifecycleScope.launch {
             val res = withContext(Dispatchers.IO) { GameCatalogClient.loadCatalog(this@MainActivity) }
             catalogSourceText.text = "${res.sourceLabel} · ${res.items.size} поз."
@@ -499,7 +504,7 @@ class MainActivity : AppCompatActivity() {
                     biosRes.onSuccess { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
                         .onFailure { Toast.makeText(this@MainActivity, it.message ?: "Ошибка BIOS", Toast.LENGTH_LONG).show() }
                 } else {
-                    catalogProgressText.text = "Распаковка и настройка .cue/.m3u..."
+                    catalogProgressText.text = "Распаковка ${entry.title} (${entry.sizeLabel()}) и настройка .cue..."
                     val impRes = withContext(Dispatchers.IO) {
                         val r = repo.importLocalFile(tmpFile, resolvedName, entry.title)
                         tmpFile.delete()
@@ -619,14 +624,46 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCustomRepoDialog() {
-        showInputDialog(
-            title = "Репозиторий GitHub или URL games.json",
-            initialValue = GameCatalogClient.getCustomRepo(this),
-            hint = "Garickbox/IGRUXA_PSP или https://.../games.json"
-        ) { value ->
-            GameCatalogClient.setCustomRepo(this, value)
-            loadCatalogAsync()
-        }
+        val current = GameCatalogClient.getCustomRepo(this)
+        RetroHostHelper.showDarkActionDialog(
+            context = this,
+            title = "Источник каталога PS1",
+            subtitle = "Сейчас: $current",
+            accentHex = UiKit.PS_BLUE,
+            options = listOf(
+                RetroHostHelper.DarkMenuOption(
+                    label = "IGRUXA_PSP (GitHub + 28 игр RUS)",
+                    subtitle = "Мгновенная загрузка каталога GameROMs.ru + GitHub Releases",
+                    accentHex = UiKit.EMERALD,
+                    selected = current == GameCatalogClient.DEFAULT_REPO
+                ) {
+                    GameCatalogClient.setCustomRepo(this, GameCatalogClient.DEFAULT_REPO)
+                    loadCatalogAsync()
+                },
+                RetroHostHelper.DarkMenuOption(
+                    label = "GameROMs.ru (PS1 Live с сайта)",
+                    subtitle = "Живой парсинг https://gameroms.ru/platforms/ps1",
+                    accentHex = UiKit.PS_INDIGO,
+                    selected = "gameroms.ru" in current.lowercase()
+                ) {
+                    GameCatalogClient.setCustomRepo(this, GameCatalogClient.GAMEROMS_PS1_URL)
+                    loadCatalogAsync()
+                },
+                RetroHostHelper.DarkMenuOption(
+                    label = "Указать свой GitHub / URL games.json",
+                    subtitle = "Например: owner/repo или https://.../games.json"
+                ) {
+                    showInputDialog(
+                        title = "Репозиторий GitHub или URL games.json",
+                        initialValue = current,
+                        hint = "Garickbox/IGRUXA_PSP или https://.../games.json"
+                    ) { value ->
+                        GameCatalogClient.setCustomRepo(this, value)
+                        loadCatalogAsync()
+                    }
+                }
+            )
+        )
     }
 
     private fun showInputDialog(

@@ -1,6 +1,8 @@
 package com.garickbox.igruxapsp.catalog
 
 import android.content.Context
+import android.os.Build
+import android.text.Html
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -35,6 +37,7 @@ object GameCatalogClient {
     private const val PREFS = "igruxa_psp_catalog"
     private const val KEY_REPO = "custom_repo"
     const val DEFAULT_REPO = "Garickbox/IGRUXA_PSP"
+    const val GAMEROMS_PS1_URL = "https://gameroms.ru/platforms/ps1"
 
     private val SUPPORTED_EXTS = setOf("chd", "pbp", "zip", "iso", "img", "cue", "bin", "exe", "rom")
 
@@ -64,7 +67,12 @@ object GameCatalogClient {
         val items = mutableListOf<CatalogEntry>()
         var label = source
 
-        if (source.startsWith("http://") || source.startsWith("https://")) {
+        if (source.contains("gameroms.ru", ignoreCase = true)) {
+            val url = if (source.startsWith("http://") || source.startsWith("https://")) source else GAMEROMS_PS1_URL
+            val liveItems = runCatching { fetchGameRomsRuPs1(url) }.getOrDefault(emptyList())
+            items.addAll(liveItems)
+            label = "GameROMs.ru (PS1 Live)"
+        } else if (source.startsWith("http://") || source.startsWith("https://")) {
             val jsonItems = runCatching { parseCatalogJson(fetchText(source)) }.getOrDefault(emptyList())
             items.addAll(jsonItems)
             label = source.substringAfter("://").substringBefore('/')
@@ -80,17 +88,88 @@ object GameCatalogClient {
                     items.add(asset)
                 }
             }
-            label = "GitHub: $source"
+            label = "GitHub + GameROMs"
         }
 
-        if (items.isEmpty()) {
+        if (items.isEmpty() || source == DEFAULT_REPO) {
             runCatching {
                 val localJson = context.assets.open("games.json").bufferedReader().use { it.readText() }
-                items.addAll(parseCatalogJson(localJson))
+                val localItems = parseCatalogJson(localJson)
+                val seenUrls = items.map { it.downloadUrl }.toMutableSet()
+                for (entry in localItems) {
+                    if (seenUrls.add(entry.downloadUrl)) {
+                        items.add(entry)
+                    }
+                }
             }
         }
 
         return CatalogLoadResult(label, items)
+    }
+
+    private fun fetchGameRomsRuPs1(listUrl: String): List<CatalogEntry> {
+        val listHtml = fetchText(listUrl, accept = "text/html")
+        val cardRegex = Regex("<a\\s+class=\"gr-gcard\"\\s+href=\"([^\"]+)\"[^>]*>(.*?)</a>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val titleRegex = Regex("<h2>(.*?)</h2>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val metaRegex = Regex("<span\\s+class=\"gr-gmeta\">(.*?)</span>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val dlAnchorRegex = Regex("<a[^>]+class=\"gr-dl\\s+gr-dl-file\"[^>]+href=\"([^\"]+)\"[^>]*>(.*?)</a>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val ejsRegex = Regex("EJS_gameUrl\\s*=\\s*'([^']+)'")
+        val mbRegex = Regex("([0-9]+)\\s*МБ", RegexOption.IGNORE_CASE)
+
+        val out = mutableListOf<CatalogEntry>()
+        val seenUrls = mutableSetOf<String>()
+
+        for (m in cardRegex.findAll(listHtml)) {
+            val relHref = m.groupValues[1].trim()
+            val body = m.groupValues[2]
+            val titleRaw = titleRegex.find(body)?.groupValues?.getOrNull(1) ?: relHref
+            val title = decodeHtml(titleRaw).replace(Regex("\\s+"), " ").trim()
+            val meta = decodeHtml(metaRegex.find(body)?.groupValues?.getOrNull(1) ?: "PS1").replace(Regex("\\s+"), " ").trim()
+
+            val gamePageUrl = if (relHref.startsWith("http")) relHref else "https://gameroms.ru$relHref"
+            val pageHtml = runCatching { fetchText(gamePageUrl, accept = "text/html") }.getOrNull() ?: continue
+
+            val dlMatch = dlAnchorRegex.find(pageHtml)
+            val rawFileHref = dlMatch?.groupValues?.getOrNull(1)
+                ?: ejsRegex.find(pageHtml)?.groupValues?.getOrNull(1)
+                ?: continue
+            val dlText = decodeHtml(dlMatch?.groupValues?.getOrNull(2).orEmpty())
+            val sizeMb = mbRegex.find(dlText)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+
+            val resolvedUrl = (if (rawFileHref.startsWith("http")) rawFileHref else "https://gameroms.ru$rawFileHref")
+                .replace("(", "%28")
+                .replace(")", "%29")
+            if (!seenUrls.add(resolvedUrl)) continue
+
+            val fileName = resolvedUrl.substringAfterLast('/').substringBefore('?')
+                .replace("%28", "(")
+                .replace("%29", ")")
+            val slug = relHref.trim('/').substringAfterLast('/').replace('-', '_')
+
+            out.add(
+                CatalogEntry(
+                    id = "gr_$slug",
+                    title = title,
+                    category = "game",
+                    fileName = fileName.ifBlank { "game.zip" },
+                    downloadUrl = resolvedUrl,
+                    sizeBytes = sizeMb * 1024L * 1024L,
+                    genre = meta.ifBlank { "PS1" },
+                    description = "GameROMs.ru · PS1 RUS ($fileName)"
+                )
+            )
+        }
+        return out
+    }
+
+    private fun decodeHtml(raw: String): String {
+        val noTags = raw.replace(Regex("<[^>]+>"), " ")
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Html.fromHtml(noTags, Html.FROM_HTML_MODE_LEGACY).toString()
+        } else {
+            @Suppress("DEPRECATION")
+            Html.fromHtml(noTags).toString()
+        }
     }
 
     private fun fetchGitHubReleases(repo: String): List<CatalogEntry> {
@@ -155,13 +234,13 @@ object GameCatalogClient {
         }
     }
 
-    private fun fetchText(rawUrl: String): String {
+    private fun fetchText(rawUrl: String, accept: String = "application/json"): String {
         val conn = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true
-            connectTimeout = 10000
-            readTimeout = 15000
+            connectTimeout = 12000
+            readTimeout = 20000
             setRequestProperty("User-Agent", "IGRUXA_PSP-Android")
-            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Accept", accept)
         }
         val code = conn.responseCode
         if (code !in 200..299) error("HTTP $code")
@@ -184,12 +263,21 @@ object GameCatalogClient {
                 connectTimeout = 15000
                 readTimeout = 60000
                 setRequestProperty("User-Agent", "IGRUXA_PSP-Android")
+                setRequestProperty("Accept", "*/*")
+                if (url.contains("gameroms.ru", ignoreCase = true)) {
+                    setRequestProperty("Referer", "https://gameroms.ru/")
+                }
             }
             val code = conn.responseCode
             if (code !in 200..299) error("HTTP $code при скачивании")
+            val contentType = (conn.contentType ?: "").lowercase()
+            if ("text/html" in contentType) {
+                error("Сервер вернул HTML-страницу вместо архива игры")
+            }
 
             val resolvedName = extractFileName(conn, url, suggestedName)
-            val total = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: conn.contentLength.toLong()
+            val total = conn.getHeaderField("Content-Length")?.toLongOrNull()
+                ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) conn.contentLengthLong else conn.contentLength.toLong()
             val tmpDir = File(context.cacheDir, "dl_tmp").apply { mkdirs() }
             val outFile = File(tmpDir, "dl_${System.currentTimeMillis()}_$resolvedName")
 
@@ -219,8 +307,10 @@ object GameCatalogClient {
     private fun extractFileName(conn: HttpURLConnection, url: String, fallback: String): String {
         val disp = conn.getHeaderField("Content-Disposition") ?: ""
         val match = Regex("filename=\"?([^\";]+)\"?", RegexOption.IGNORE_CASE).find(disp)
-        val raw = match?.groupValues?.getOrNull(1)
-            ?: url.substringAfterLast('/').substringBefore('?')
+        val raw = (match?.groupValues?.getOrNull(1)
+            ?: url.substringAfterLast('/').substringBefore('?'))
+            .replace("%28", "(")
+            .replace("%29", ")")
         return raw.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { fallback }
     }
 }

@@ -223,19 +223,21 @@ class RomRepository(private val context: Context) {
         }
 
         val cueFiles = files.filter { it.extension.equals("cue", ignoreCase = true) }.sortedBy { it.name }
+        val existingCcdFiles = files.filter { it.extension.equals("ccd", ignoreCase = true) }.sortedBy { it.name }
         for (cue in cueFiles) {
             repairCueSheet(cue, files)
         }
 
-        if (cueFiles.isEmpty()) {
-            val bareBins = files.filter {
-                it.extension.equals("bin", ignoreCase = true) && it.length() > 1024L * 1024L
+        if (cueFiles.isEmpty() && existingCcdFiles.isEmpty()) {
+            val bareImages = files.filter {
+                (it.extension.equals("bin", ignoreCase = true) || it.extension.equals("img", ignoreCase = true)) &&
+                    it.length() > 1024L * 1024L
             }.sortedBy { it.name }
-            for (bin in bareBins) {
-                val generatedCue = File(gameDir, "${bin.nameWithoutExtension}.cue")
+            for (img in bareImages) {
+                val generatedCue = File(gameDir, "${img.nameWithoutExtension}.cue")
                 if (!generatedCue.exists()) {
                     generatedCue.writeText(
-                        "FILE \"${bin.name}\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n"
+                        "FILE \"${img.name}\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n"
                     )
                 }
             }

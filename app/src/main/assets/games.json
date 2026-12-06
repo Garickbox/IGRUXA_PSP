@@ -1,6 +1,287 @@
 {
   "version": 1,
   "title": "IGRUXA_PSP Catalog",
-  "description": "Каталог игр PS1 и BIOS (автоматически подхватывает .chd/.pbp/.zip и scph*.bin из GitHub Releases)",
-  "games": []
+  "description": "Каталог игр PS1 (GameROMs.ru + GitHub Releases)",
+  "games": [
+    {
+      "id": "gr_medal_of_honor",
+      "title": "Medal of Honor (Медаль за отвагу)",
+      "category": "game",
+      "fileName": "Medal_of_Honor.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Medal_of_Honor/Medal_of_Honor.zip",
+      "sizeBytes": 528217550,
+      "genre": "Шутер · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Medal_of_Honor.zip)"
+    },
+    {
+      "id": "gr_tekken_3",
+      "title": "Tekken 3 (Теккен 3)",
+      "category": "game",
+      "fileName": "Tekken3.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Takken3/Tekken3.zip",
+      "sizeBytes": 498951579,
+      "genre": "Драки · 1997",
+      "description": "GameROMs.ru · PS1 RUS (Tekken3.zip)"
+    },
+    {
+      "id": "gr_crash_bandicoot_trilogiya",
+      "title": "Crash Bandicoot (трилогия)",
+      "category": "game",
+      "fileName": "Crash_Bandicoot_1_2_3.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Crash_Bandicoot_1_2_3/Crash_Bandicoot_1_2_3.zip",
+      "sizeBytes": 428814405,
+      "genre": "Платформер · 1996-1998",
+      "description": "GameROMs.ru · PS1 RUS (Crash_Bandicoot_1_2_3.zip)"
+    },
+    {
+      "id": "gr_resident_evil_3_nemesis",
+      "title": "Resident Evil 3: Nemesis (Резидент Ивел 3)",
+      "category": "game",
+      "fileName": "Resident_Evil_3_Nemesis_(RUS).zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Resident_Evil_3_Nemesis/Resident_Evil_3_Nemesis_%28RUS%29.zip",
+      "sizeBytes": 446894641,
+      "genre": "Хоррор · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Resident_Evil_3_Nemesis_(RUS).zip)"
+    },
+    {
+      "id": "gr_spider_man",
+      "title": "Spider-Man",
+      "category": "game",
+      "fileName": "Spider_man.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Spider_man/Spider_man.zip",
+      "sizeBytes": 426653432,
+      "genre": "Экшен · 2000",
+      "description": "GameROMs.ru · PS1 RUS (Spider_man.zip)"
+    },
+    {
+      "id": "gr_mortal_kombat_4",
+      "title": "Mortal Kombat 4 (Мортал Комбат 4)",
+      "category": "game",
+      "fileName": "Mortal_Kombat_4.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Mortal_Kombat_4/Mortal_Kombat_4.zip",
+      "sizeBytes": 389986295,
+      "genre": "Драки · 1997",
+      "description": "GameROMs.ru · PS1 RUS (Mortal_Kombat_4.zip)"
+    },
+    {
+      "id": "gr_diablo",
+      "title": "Diablo (Диабло)",
+      "category": "game",
+      "fileName": "Diablo.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Diablo/Diablo.zip",
+      "sizeBytes": 445317531,
+      "genre": "RPG · 1996",
+      "description": "GameROMs.ru · PS1 RUS (Diablo.zip)"
+    },
+    {
+      "id": "gr_disney_hercules",
+      "title": "Disney Hercules",
+      "category": "game",
+      "fileName": "Hercules.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Hercules/Hercules.zip",
+      "sizeBytes": 341028203,
+      "genre": "Платформер · 1997-1998",
+      "description": "GameROMs.ru · PS1 RUS (Hercules.zip)"
+    },
+    {
+      "id": "gr_silent_hill",
+      "title": "Silent Hill (Сайлент Хилл)",
+      "category": "game",
+      "fileName": "Silent_Hill.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Silent_Hill/Silent_Hill.zip",
+      "sizeBytes": 339616218,
+      "genre": "Хоррор · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Silent_Hill.zip)"
+    },
+    {
+      "id": "gr_resident_evil_1",
+      "title": "Resident Evil 1 (Резидент Ивел)",
+      "category": "game",
+      "fileName": "Resident_Evil_1.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Resident_Evil_1/Resident_Evil_1.zip",
+      "sizeBytes": 336738637,
+      "genre": "Хоррор · 1996",
+      "description": "GameROMs.ru · PS1 RUS (Resident_Evil_1.zip)"
+    },
+    {
+      "id": "gr_hogs_of_war",
+      "title": "Hogs of War (Война Свиней)",
+      "category": "game",
+      "fileName": "Hogs_of_War.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Hogs_of_War/Hogs_of_War.zip",
+      "sizeBytes": 284457004,
+      "genre": "Стратегия · 2000",
+      "description": "GameROMs.ru · PS1 RUS (Hogs_of_War.zip)"
+    },
+    {
+      "id": "gr_driver_2",
+      "title": "Driver 2 (Драйвер 2)",
+      "category": "game",
+      "fileName": "Driver_2.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Driver_2/Driver_2.zip",
+      "sizeBytes": 586357262,
+      "genre": "Гонки · 2000",
+      "description": "GameROMs.ru · PS1 RUS (Driver_2.zip)"
+    },
+    {
+      "id": "gr_dune_2000",
+      "title": "Dune 2000 (Дюна 2000)",
+      "category": "game",
+      "fileName": "Dune_2000.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Dune_2000/Dune_2000.zip",
+      "sizeBytes": 508970851,
+      "genre": "Стратегия · 1998",
+      "description": "GameROMs.ru · PS1 RUS (Dune_2000.zip)"
+    },
+    {
+      "id": "gr_doom",
+      "title": "Doom",
+      "category": "game",
+      "fileName": "Doom.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Doom/Doom.zip",
+      "sizeBytes": 300015761,
+      "genre": "Шутер · 1995",
+      "description": "GameROMs.ru · PS1 RUS (Doom.zip)"
+    },
+    {
+      "id": "gr_crash_team_racing",
+      "title": "Crash Team Racing",
+      "category": "game",
+      "fileName": "Crash_Team_Racing.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Crash_Team_Racing/Crash_Team_Racing.zip",
+      "sizeBytes": 356918064,
+      "genre": "Гонки · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Crash_Team_Racing.zip)"
+    },
+    {
+      "id": "gr_warcraft_ii_the_dark_saga",
+      "title": "Warcraft 2 : The Dark Saga",
+      "category": "game",
+      "fileName": "Warcraft_II_The_Dark_Saga.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Warcraft_II_The_Dark_Saga/Warcraft_II_The_Dark_Saga.zip",
+      "sizeBytes": 439023719,
+      "genre": "Стратегия · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Warcraft_II_The_Dark_Saga.zip)"
+    },
+    {
+      "id": "gr_castlevania_symphony_of_the_night",
+      "title": "Castlevania: Symphony of the Night (Кастлвания)",
+      "category": "game",
+      "fileName": "Castlevania_Symphony_of_the_Night.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Castlevania_Symphony_of_the_Night/Castlevania_Symphony_of_the_Night.zip",
+      "sizeBytes": 407304318,
+      "genre": "Экшен / RPG · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Castlevania_Symphony_of_the_Night.zip)"
+    },
+    {
+      "id": "gr_grand_theft_auto",
+      "title": "Grand Theft Auto (ГТА 1)",
+      "category": "game",
+      "fileName": "Grand_Theft_Auto.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Grand_Theft_Auto/Grand_Theft_Auto.zip",
+      "sizeBytes": 609233189,
+      "genre": "Экшен · 1997",
+      "description": "GameROMs.ru · PS1 RUS (Grand_Theft_Auto.zip)"
+    },
+    {
+      "id": "gr_vigilante_8_2nd_offense",
+      "title": "Vigilante 8: 2nd Offense",
+      "category": "game",
+      "fileName": "Vigilante_8_2nd_Offense.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Vigilante_8_2nd_Offense/Vigilante_8_2nd_Offense.zip",
+      "sizeBytes": 593640792,
+      "genre": "Экшен · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Vigilante_8_2nd_Offense.zip)"
+    },
+    {
+      "id": "gr_dino_crisis_2",
+      "title": "Dino Crisis 2 (Дино Кризис 2)",
+      "category": "game",
+      "fileName": "Dino_Crisis_2.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Dino_Crisis_2/Dino_Crisis_2.zip",
+      "sizeBytes": 363255702,
+      "genre": "Экшен · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Dino_Crisis_2.zip)"
+    },
+    {
+      "id": "gr_metal_gear_solid",
+      "title": "Metal Gear Solid (Метал Гир Солид)",
+      "category": "game",
+      "fileName": "Metal_Gear_Solid.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Metal_Gear_Solid/Metal_Gear_Solid.zip",
+      "sizeBytes": 498733034,
+      "genre": "Экшен · 1998",
+      "description": "GameROMs.ru · PS1 RUS (Metal_Gear_Solid.zip)"
+    },
+    {
+      "id": "gr_spyro",
+      "title": "Spyro (Спайро)",
+      "category": "game",
+      "fileName": "Spyro.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Spyro/Spyro.zip",
+      "sizeBytes": 541228154,
+      "genre": "Платформер · 1998-2000",
+      "description": "GameROMs.ru · PS1 RUS (Spyro.zip)"
+    },
+    {
+      "id": "gr_syphon_filter_3",
+      "title": "Syphon Filter 3",
+      "category": "game",
+      "fileName": "Syphon_Filter_3.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Syphon_Filter_3/Syphon_Filter_3.zip",
+      "sizeBytes": 442720888,
+      "genre": "Экшен · 2001",
+      "description": "GameROMs.ru · PS1 RUS (Syphon_Filter_3.zip)"
+    },
+    {
+      "id": "gr_worms_armageddon",
+      "title": "Worms Armageddon (Вормс Армагеддон)",
+      "category": "game",
+      "fileName": "Worms_Armageddon.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Worms_Armageddon/Worms_Armageddon.zip",
+      "sizeBytes": 264459340,
+      "genre": "Стратегия · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Worms_Armageddon.zip)"
+    },
+    {
+      "id": "gr_medievil",
+      "title": "MediEvil",
+      "category": "game",
+      "fileName": "Medievil.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/MediEvil/Medievil.zip",
+      "sizeBytes": 329874910,
+      "genre": "Платформер · 1998",
+      "description": "GameROMs.ru · PS1 RUS (Medievil.zip)"
+    },
+    {
+      "id": "gr_twisted_metal_4",
+      "title": "Twisted Metal 4",
+      "category": "game",
+      "fileName": "Twisted_Metal_4.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Twisted_Metal_4/Twisted_Metal_4.zip",
+      "sizeBytes": 659741915,
+      "genre": "Экшен · 1995",
+      "description": "GameROMs.ru · PS1 RUS (Twisted_Metal_4.zip)"
+    },
+    {
+      "id": "gr_metal_slug_x",
+      "title": "Metal Slug X",
+      "category": "game",
+      "fileName": "Metal_Slug_X.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Metal_Slug_X/Metal_Slug_X.zip",
+      "sizeBytes": 74480679,
+      "genre": "Экшен · 1999",
+      "description": "GameROMs.ru · PS1 RUS (Metal_Slug_X.zip)"
+    },
+    {
+      "id": "gr_tony_hawks_pro_skater",
+      "title": "Tony Hawk's Pro Skater",
+      "category": "game",
+      "fileName": "Tony_Hawk_Pro_Skater.zip",
+      "url": "https://gameroms.ru/images/GAMES-PS1/Tony_Hawk_Pro_Skater/Tony_Hawk_Pro_Skater.zip",
+      "sizeBytes": 456037394,
+      "genre": "Платформер · 1998",
+      "description": "GameROMs.ru · PS1 RUS (Tony_Hawk_Pro_Skater.zip)"
+    }
+  ]
 }
