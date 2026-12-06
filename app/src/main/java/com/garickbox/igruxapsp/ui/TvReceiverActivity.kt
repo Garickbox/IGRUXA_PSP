@@ -5,6 +5,8 @@ import android.graphics.Typeface
 import android.net.nsd.NsdManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -28,10 +30,12 @@ import com.swordfish.libretrodroid.GLRetroView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.net.DatagramSocket
 import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.system.exitProcess
 
 class TvReceiverActivity : AppCompatActivity() {
 
@@ -206,14 +210,8 @@ class TvReceiverActivity : AppCompatActivity() {
                     onDismiss = { menuOpen = false }
                 )
             },
-            RetroHostHelper.DarkMenuOption("Выйти в режим ожидания ТВ", accentHex = UiKit.CORAL_RED) {
-                retroView?.let {
-                    if (rom != null) RetroHostHelper.saveSramSafely(it, repo, rom.id)
-                    lifecycle.removeObserver(it)
-                    gameHolder.removeView(it)
-                }
-                retroView = null
-                waitOverlay.visibility = View.VISIBLE
+            RetroHostHelper.DarkMenuOption("Выйти в меню ТВ", accentHex = UiKit.CORAL_RED) {
+                exitTvReceiver()
             }
         )
         RetroHostHelper.showDarkActionDialog(
@@ -223,6 +221,23 @@ class TvReceiverActivity : AppCompatActivity() {
             options = opts,
             onDismiss = { if (!openingSubDialog) menuOpen = false }
         )
+    }
+
+    private fun exitTvReceiver() {
+        val rv = retroView
+        val rom = activeRom
+        lifecycleScope.launch {
+            if (rv != null && rom != null) {
+                withContext(Dispatchers.IO) {
+                    withTimeoutOrNull(700L) {
+                        RetroHostHelper.saveSramSafely(rv, repo, rom.id, useEmulationThread = true)
+                    }
+                }
+                runCatching { lifecycle.removeObserver(rv) }
+                runCatching { rv.onPause() }
+            }
+            finish()
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -239,12 +254,27 @@ class TvReceiverActivity : AppCompatActivity() {
         return super.dispatchGenericMotionEvent(ev)
     }
 
+    override fun onPause() {
+        val rom = activeRom
+        if (!isFinishing && rom != null && retroView != null) {
+            RetroHostHelper.saveSramSafely(retroView, repo, rom.id, useEmulationThread = true)
+        }
+        super.onPause()
+    }
+
     override fun onDestroy() {
         running.set(false)
         runCatching { tcpServer?.close() }
         runCatching { udpInputSocket?.close() }
         nsdPair?.let { (nsd, listener) -> runCatching { nsd.unregisterService(listener) } }
-        activeRom?.let { RetroHostHelper.saveSramSafely(retroView, repo, it.id) }
+        val shouldTerminateGameProcess = isFinishing && !isChangingConfigurations && retroView != null
+        if (shouldTerminateGameProcess) {
+            retroView?.let { rv -> runCatching { lifecycle.removeObserver(rv) } }
+        }
+        retroView = null
         super.onDestroy()
+        if (shouldTerminateGameProcess) {
+            Handler(Looper.getMainLooper()).postDelayed({ exitProcess(0) }, 200L)
+        }
     }
 }

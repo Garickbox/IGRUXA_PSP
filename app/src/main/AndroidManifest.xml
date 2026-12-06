@@ -45,6 +45,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:launchMode="singleTop"
+            android:process=":game"
             android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.IGRUXAPSP.Game" />
 
@@ -59,6 +60,7 @@
             android:name=".ui.TvReceiverActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
+            android:process=":game"
             android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.IGRUXAPSP.Game" />
     </application>

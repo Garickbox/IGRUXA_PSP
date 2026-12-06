@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
@@ -25,8 +27,12 @@ import com.garickbox.igruxapsp.gamepad.Ps1MultiTouchGamepadView
 import com.garickbox.igruxapsp.rom.RomEntry
 import com.garickbox.igruxapsp.rom.RomRepository
 import com.swordfish.libretrodroid.GLRetroView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.system.exitProcess
 
 class EmulationActivity : AppCompatActivity() {
 
@@ -57,6 +63,8 @@ class EmulationActivity : AppCompatActivity() {
     private var touchVisible = true
     private var prevTouchMask = 0
     private var menuOpen = false
+    private var exitingToCatalog = false
+    private var sramSavedOnExit = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -373,8 +381,7 @@ class EmulationActivity : AppCompatActivity() {
         opts.add(RetroHostHelper.DarkMenuOption("Настроить физический геймпад") { ControllerRemapDialog.show(this) })
         opts.add(
             RetroHostHelper.DarkMenuOption("Выйти в каталог", subtitle = "Сохранить карту памяти PS1", accentHex = UiKit.CORAL_RED) {
-                RetroHostHelper.saveSramSafely(retroView, repo, rom.id)
-                finish()
+                exitToCatalog()
             }
         )
 
@@ -386,6 +393,29 @@ class EmulationActivity : AppCompatActivity() {
             options = opts,
             onDismiss = { if (!openingSubDialog) menuOpen = false }
         )
+    }
+
+    private fun exitToCatalog() {
+        if (exitingToCatalog) return
+        exitingToCatalog = true
+        val rv = retroView
+        lifecycleScope.launch {
+            if (rv != null && !sramSavedOnExit) {
+                sramSavedOnExit = withContext(Dispatchers.IO) {
+                    withTimeoutOrNull(700L) {
+                        RetroHostHelper.saveSramSafely(rv, repo, rom.id, useEmulationThread = true)
+                    } ?: false
+                }
+            }
+            if (rv != null) {
+                runCatching { lifecycle.removeObserver(rv) }
+                runCatching { rv.onPause() }
+            }
+            runCatching { tvPresentation?.dismiss() }
+            tvPresentation = null
+            presentationContainer = null
+            finish()
+        }
     }
 
     private fun showDiscPicker(total: Int, currentOneBased: Int) {
@@ -427,14 +457,30 @@ class EmulationActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        RetroHostHelper.saveSramSafely(retroView, repo, rom.id)
+        if (!exitingToCatalog && !isFinishing && !sramSavedOnExit) {
+            RetroHostHelper.saveSramSafely(retroView, repo, rom.id, useEmulationThread = true)
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
-        displayListener?.let { getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(it) }
-        RetroHostHelper.saveSramSafely(retroView, repo, rom.id)
-        detachPresentation()
+        val dl = displayListener
+        displayListener = null
+        if (dl != null) {
+            runCatching { getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(dl) }
+        }
+        runCatching { tvPresentation?.dismiss() }
+        tvPresentation = null
+        presentationContainer = null
+        val hadRetro = retroView != null
+        val shouldTerminateGameProcess = isFinishing && !isChangingConfigurations && hadRetro
+        if (shouldTerminateGameProcess) {
+            retroView?.let { rv -> runCatching { lifecycle.removeObserver(rv) } }
+        }
+        retroView = null
         super.onDestroy()
+        if (shouldTerminateGameProcess) {
+            Handler(Looper.getMainLooper()).postDelayed({ exitProcess(0) }, 200L)
+        }
     }
 }

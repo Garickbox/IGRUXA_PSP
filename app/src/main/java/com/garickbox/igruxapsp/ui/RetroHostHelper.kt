@@ -163,6 +163,7 @@ object RetroHostHelper {
         scope.launch {
             retroView.getGLRetroEvents().collectLatest { evt ->
                 if (evt is GLRetroView.GLRetroEvents.SurfaceCreated) {
+                    surfaceReadyViews[retroView] = true
                     runCatching {
                         retroView.setControllerType(0, controllerType)
                         retroView.setControllerType(1, controllerType)
@@ -211,6 +212,7 @@ object RetroHostHelper {
     }
 
     private val appliedSurfaceSizes = java.util.WeakHashMap<GLRetroView, Pair<Int, Int>>()
+    private val surfaceReadyViews = java.util.Collections.synchronizedMap(java.util.WeakHashMap<GLRetroView, Boolean>())
 
     fun attachSurfaceScaleListener(
         retroView: GLRetroView,
@@ -255,10 +257,16 @@ object RetroHostHelper {
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
-    fun saveSramSafely(retroView: GLRetroView?, repo: RomRepository, romId: String): Boolean {
+    fun saveSramSafely(
+        retroView: GLRetroView?,
+        repo: RomRepository,
+        romId: String,
+        useEmulationThread: Boolean = true
+    ): Boolean {
         val rv = retroView ?: return false
+        if (surfaceReadyViews[rv] != true) return false
         return runCatching {
-            val bytes = rv.serializeSRAM()
+            val bytes = rv.serializeSRAM(useEmulationThread = useEmulationThread)
             if (bytes.isNotEmpty()) {
                 repo.getSramFile(romId).writeBytes(bytes)
                 true
