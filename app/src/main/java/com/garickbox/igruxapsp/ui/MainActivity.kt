@@ -1,11 +1,17 @@
 package com.garickbox.igruxapsp.ui
 
+import android.Manifest
+import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.display.DisplayManager
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Display
@@ -20,6 +26,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -36,6 +43,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val PREFS_NAME = "igruxa_psp_prefs"
+        private const val KEY_LAST_TV_IP = "last_tv_ip"
+        private const val KEY_LAST_TV_NAME = "last_tv_name"
+        private const val KEY_LAST_TV_PORT = "last_tv_port"
+    }
 
     private lateinit var repo: RomRepository
     private lateinit var gamepadStatusBadge: TextView
@@ -64,6 +78,8 @@ class MainActivity : AppCompatActivity() {
     private var filterBtnGames: TextView? = null
     private var filterBtnBios: TextView? = null
 
+    private var pendingMirrorTarget: Pair<RomEntry, DiscoveredTvHost>? = null
+
     private val pickRomLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
             val data = res.data ?: return@registerForActivityResult
@@ -87,6 +103,33 @@ class MainActivity : AppCompatActivity() {
                 }.onFailure { err ->
                     Toast.makeText(this@MainActivity, err.message ?: "Ошибка BIOS", Toast.LENGTH_LONG).show()
                 }
+            }
+        }
+
+    private val mirrorPermsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            val pending = pendingMirrorTarget ?: return@registerForActivityResult
+            val audioOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                (granted[Manifest.permission.RECORD_AUDIO] == true ||
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            if (audioOk) {
+                requestMediaProjectionConsent()
+            } else {
+                pendingMirrorTarget = null
+                Toast.makeText(this, "Запуск видео-стрима без захвата системного звука", Toast.LENGTH_SHORT).show()
+                launchMirrorStream(pending.first, pending.second, Activity.RESULT_CANCELED, null)
+            }
+        }
+
+    private val mediaProjectionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            val pending = pendingMirrorTarget ?: return@registerForActivityResult
+            pendingMirrorTarget = null
+            if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+                launchMirrorStream(pending.first, pending.second, res.resultCode, res.data)
+            } else {
+                Toast.makeText(this, "Звук оставлен на телефоне · Видео-стрим запущен", Toast.LENGTH_SHORT).show()
+                launchMirrorStream(pending.first, pending.second, Activity.RESULT_CANCELED, null)
             }
         }
 
@@ -346,13 +389,15 @@ class MainActivity : AppCompatActivity() {
             setPadding(UiKit.dp(context, 16), UiKit.dp(context, 16), UiKit.dp(context, 16), UiKit.dp(context, 16))
         }
         card.addView(TextView(this).apply {
-            text = "Режим Android TV и Wi-Fi Приставка"
+            text = "Телефон-Сервер → ТВ-Экран (60 FPS)"
             textSize = 17f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor(UiKit.TEXT_MAIN))
         })
         card.addView(TextView(this).apply {
-            text = "1) Запустите IGRUXA_PSP на Android TV и нажмите «ПРИНЯТЬ ИГРУ НА ТВ».\n2) На телефоне выберите любую PS1 игру → «НА ТВ»: образ (.chd/.pbp/.zip), сохранения и ваш BIOS передадутся по Wi-Fi, а телефон превратится в DualShock.\n3) Также работает проводной/беспроводной HDMI-вывод (Presentation) + Bluetooth-геймпады DualSense/Xbox."
+            text = "• Режим «Стрим с телефона (60 FPS) ★»: вся эмуляция PS1 идёт в фоне на мощном телефоне (даже на зарядке с OLED чёрным экраном), геймпад цепляется к телефону с <1 мс лагом, а ТВ работает просто как лёгкий H.264 экран + звук!\n" +
+                "• Режим «Перенос ROM на ТВ»: копирует образ, сохранения и BIOS на телевизор для автономной игры.\n\n" +
+                "На телевизоре откройте IGRUXA_PSP и нажмите кнопку ниже:"
             textSize = 13f
             setTextColor(Color.parseColor(UiKit.TEXT_MUTED))
             setPadding(0, UiKit.dp(context, 8), 0, UiKit.dp(context, 14))
@@ -360,7 +405,7 @@ class MainActivity : AppCompatActivity() {
         card.addView(
             UiKit.makeHardwareButton(
                 this,
-                "ПРИНЯТЬ ИГРУ НА ТВ (Wi-Fi Приёмник)",
+                "ОТКРЫТЬ ТВ-ПРИЁМНИК (Стрим / ROM)",
                 fillHex = "#1E1B4B",
                 strokeHex = UiKit.PS_INDIGO,
                 textSizeSp = 14f,
@@ -738,21 +783,52 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun saveLastTvHost(host: DiscoveredTvHost) {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LAST_TV_IP, host.address)
+            .putString(KEY_LAST_TV_NAME, host.name)
+            .putInt(KEY_LAST_TV_PORT, host.tcpPort)
+            .apply()
+    }
+
+    private fun getLastTvHost(): DiscoveredTvHost? {
+        val sp = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ip = sp.getString(KEY_LAST_TV_IP, null)?.takeIf { it.isNotBlank() } ?: return null
+        val name = sp.getString(KEY_LAST_TV_NAME, "Android TV") ?: "Android TV"
+        val port = sp.getInt(KEY_LAST_TV_PORT, TvProjectionProtocol.TCP_GAME_PORT)
+        return DiscoveredTvHost(name, ip, port)
+    }
+
     private fun startCastToTvFlow(rom: RomEntry) {
         Toast.makeText(this, "Поиск ТВ в Wi-Fi сети...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val hosts = withContext(Dispatchers.IO) { TvProjectionProtocol.discoverTvHostsUdp() }
             val opts = mutableListOf<RetroHostHelper.DarkMenuOption>()
+            val seenIps = hashSetOf<String>()
             for (h in hosts) {
+                seenIps.add(h.address)
                 opts.add(
                     RetroHostHelper.DarkMenuOption(
                         label = "${h.name} (${h.address})",
-                        subtitle = "Передать «${rom.title}» + сохранения + BIOS",
+                        subtitle = "Найден по Wi-Fi · Выбрать режим трансляции",
                         accentHex = UiKit.EMERALD
                     ) {
-                        launchTvRemote(rom, h)
+                        chooseTvModeForHost(rom, h)
                     }
                 )
+            }
+            getLastTvHost()?.let { saved ->
+                if (saved.address !in seenIps) {
+                    opts.add(
+                        RetroHostHelper.DarkMenuOption(
+                            label = "Последний ТВ: ${saved.name} (${saved.address})",
+                            subtitle = "Быстрое подключение без повторного ввода IP",
+                            accentHex = UiKit.PS_INDIGO
+                        ) {
+                            chooseTvModeForHost(rom, saved)
+                        }
+                    )
+                }
             }
             opts.add(
                 RetroHostHelper.DarkMenuOption(
@@ -760,19 +836,129 @@ class MainActivity : AppCompatActivity() {
                     subtitle = "Если роутер блокирует broadcast-поиск",
                     accentHex = UiKit.PS_BLUE
                 ) {
-                    showInputDialog("IP-адрес Android TV", "", "192.168.1.50") { ip ->
-                        launchTvRemote(rom, DiscoveredTvHost("Android TV", ip))
+                    showInputDialog(
+                        "IP-адрес Android TV",
+                        getLastTvHost()?.address.orEmpty(),
+                        "192.168.1.50"
+                    ) { ip ->
+                        chooseTvModeForHost(rom, DiscoveredTvHost("Android TV", ip))
                     }
                 }
             )
             RetroHostHelper.showDarkActionDialog(
                 context = this@MainActivity,
                 title = "Отправить «${rom.title}» на ТВ",
-                subtitle = if (hosts.isEmpty()) "Откройте «Режим ТВ» на телевизоре" else "Найдено ТВ: ${hosts.size}",
+                subtitle = if (hosts.isEmpty()) "Откройте «ТВ-Приёмник» на телевизоре" else "Найдено ТВ: ${hosts.size}",
                 accentHex = UiKit.PS_INDIGO,
                 options = opts
             )
         }
+    }
+
+    private fun chooseTvModeForHost(rom: RomEntry, host: DiscoveredTvHost) {
+        saveLastTvHost(host)
+        val opts = listOf(
+            RetroHostHelper.DarkMenuOption(
+                label = "Стрим с телефона на ТВ (60 FPS) ★",
+                subtitle = "Игра идёт в фоне на телефоне · Геймпад на телефоне · Минимум пинга и 0 нагрузки на ТВ",
+                accentHex = UiKit.EMERALD
+            ) {
+                chooseMirrorAudioMode(rom, host)
+            },
+            RetroHostHelper.DarkMenuOption(
+                label = "Перенести ROM на ТВ (Играть на ТВ)",
+                subtitle = "Передать образ ${rom.formattedSize()} + сохранения + BIOS, а телефон сделать Wi-Fi геймпадом",
+                accentHex = UiKit.PS_BLUE
+            ) {
+                launchTvRemote(rom, host)
+            }
+        )
+        RetroHostHelper.showDarkActionDialog(
+            context = this,
+            title = "Режим для ${host.name}",
+            subtitle = "IP: ${host.address}",
+            accentHex = UiKit.PS_INDIGO,
+            options = opts
+        )
+    }
+
+    private fun chooseMirrorAudioMode(rom: RomEntry, host: DiscoveredTvHost) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            launchMirrorStream(rom, host, Activity.RESULT_CANCELED, null)
+            return
+        }
+        val opts = listOf(
+            RetroHostHelper.DarkMenuOption(
+                label = "Видео 60 FPS + Звук на ТВ ★",
+                subtitle = "Передаст и картинку, и звук PS1 на динамики ТВ (запросит системное разрешение захвата звука)",
+                accentHex = UiKit.EMERALD
+            ) {
+                startMirrorWithAudioConsent(rom, host)
+            },
+            RetroHostHelper.DarkMenuOption(
+                label = "Только видео 60 FPS (без диалогов)",
+                subtitle = "Мгновенный старт · Звук остаётся на телефоне или Bluetooth-наушниках",
+                accentHex = UiKit.PS_BLUE
+            ) {
+                launchMirrorStream(rom, host, Activity.RESULT_CANCELED, null)
+            }
+        )
+        RetroHostHelper.showDarkActionDialog(
+            context = this,
+            title = "Звук при трансляции PS1",
+            subtitle = "Геймпад и вся эмуляция останутся на телефоне",
+            accentHex = UiKit.PS_INDIGO,
+            options = opts
+        )
+    }
+
+    private fun startMirrorWithAudioConsent(rom: RomEntry, host: DiscoveredTvHost) {
+        pendingMirrorTarget = rom to host
+        val needed = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isNotEmpty()) {
+            mirrorPermsLauncher.launch(needed.toTypedArray())
+        } else {
+            requestMediaProjectionConsent()
+        }
+    }
+
+    private fun requestMediaProjectionConsent() {
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        if (mpm == null) {
+            val pending = pendingMirrorTarget ?: return
+            pendingMirrorTarget = null
+            launchMirrorStream(pending.first, pending.second, Activity.RESULT_CANCELED, null)
+            return
+        }
+        mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+    }
+
+    private fun launchMirrorStream(
+        rom: RomEntry,
+        host: DiscoveredTvHost,
+        projCode: Int,
+        projData: Intent?
+    ) {
+        startActivity(
+            Intent(this, TvMirrorControllerActivity::class.java).apply {
+                putExtra(TvMirrorControllerActivity.EXTRA_ROM_ID, rom.id)
+                putExtra(TvMirrorControllerActivity.EXTRA_HOST_IP, host.address)
+                putExtra(TvMirrorControllerActivity.EXTRA_HOST_PORT, host.tcpPort)
+                putExtra(TvMirrorControllerActivity.EXTRA_HOST_NAME, host.name)
+                putExtra(TvMirrorControllerActivity.EXTRA_PROJ_CODE, projCode)
+                if (projData != null) {
+                    putExtra(TvMirrorControllerActivity.EXTRA_PROJ_DATA, projData)
+                }
+            }
+        )
     }
 
     private fun launchTvRemote(rom: RomEntry, host: DiscoveredTvHost) {

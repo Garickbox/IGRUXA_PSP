@@ -1,6 +1,7 @@
 package com.garickbox.igruxapsp.ui
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -112,14 +113,19 @@ object RetroHostHelper {
         return !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
     }
 
-    fun createRetroView(
+    fun getGlesVersion(context: Context): Int {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val ver = am?.deviceConfigurationInfo?.reqGlEsVersion ?: 0x20000
+        return if (ver >= 0x30000) 3 else 2
+    }
+
+    fun buildRetroViewData(
         context: Context,
         repo: RomRepository,
         rom: RomEntry,
         shaderPreset: ShaderPreset,
-        dualShockMode: Boolean,
-        scope: CoroutineScope
-    ): GLRetroView {
+        rumbleEnabled: Boolean = true
+    ): GLRetroViewData {
         BiosManager.ensureBiosReady(context)
         val sramFile = repo.getSramFile(rom.id)
         val savedSram = if (sramFile.exists()) runCatching { sramFile.readBytes() }.getOrNull() else null
@@ -141,7 +147,7 @@ object RetroHostHelper {
             Variable("pcsx_rearmed_show_bios_bootlogo", "disabled")
         )
 
-        val data = GLRetroViewData(context).apply {
+        return GLRetroViewData(context).apply {
             coreFilePath = rom.system.coreSoName
             gameFilePath = rom.filePath
             systemDirectory = repo.getSystemDirectory().absolutePath
@@ -150,8 +156,25 @@ object RetroHostHelper {
             shader = shaderPreset.toConfig()
             this.variables = variables
             preferLowLatencyAudio = true
-            rumbleEventsEnabled = true
+            rumbleEventsEnabled = rumbleEnabled
         }
+    }
+
+    fun createRetroView(
+        context: Context,
+        repo: RomRepository,
+        rom: RomEntry,
+        shaderPreset: ShaderPreset,
+        dualShockMode: Boolean,
+        scope: CoroutineScope
+    ): GLRetroView {
+        val data = buildRetroViewData(
+            context = context,
+            repo = repo,
+            rom = rom,
+            shaderPreset = shaderPreset,
+            rumbleEnabled = true
+        )
 
         val retroView = GLRetroView(context, data)
         val controllerType = if (dualShockMode) {
@@ -286,6 +309,20 @@ object RetroHostHelper {
         onPauseCombo: (() -> Unit)? = null
     ): Boolean {
         val rv = retroView ?: return false
+        return handleHardwareKeyEventCallback(
+            context = context,
+            event = event,
+            onKey = { action, code, port -> rv.sendKeyEvent(action, code, port) },
+            onPauseCombo = onPauseCombo
+        )
+    }
+
+    fun handleHardwareKeyEventCallback(
+        context: Context,
+        event: KeyEvent,
+        onKey: (action: Int, keyCode: Int, port: Int) -> Unit,
+        onPauseCombo: (() -> Unit)? = null
+    ): Boolean {
         if (!HardwareControllerConfig.isRealGamepadEvent(event) &&
             event.keyCode !in setOf(
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
@@ -305,11 +342,11 @@ object RetroHostHelper {
             return true
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            rv.sendKeyEvent(KeyEvent.ACTION_DOWN, resolved, port)
+            onKey(KeyEvent.ACTION_DOWN, resolved, port)
             return true
         }
         if (event.action == KeyEvent.ACTION_UP) {
-            rv.sendKeyEvent(KeyEvent.ACTION_UP, resolved, port)
+            onKey(KeyEvent.ACTION_UP, resolved, port)
             return true
         }
         return event.repeatCount > 0
@@ -323,6 +360,24 @@ object RetroHostHelper {
         onPauseCombo: (() -> Unit)? = null
     ): Boolean {
         val rv = retroView ?: return false
+        return handleMotionEventCallback(
+            context = context,
+            event = event,
+            dualShockMode = dualShockMode,
+            onMotion = { source, x, y, port -> rv.sendMotionEvent(source, x, y, port) },
+            onKey = { action, code, port -> rv.sendKeyEvent(action, code, port) },
+            onPauseCombo = onPauseCombo
+        )
+    }
+
+    fun handleMotionEventCallback(
+        context: Context,
+        event: MotionEvent,
+        dualShockMode: Boolean,
+        onMotion: (source: Int, x: Float, y: Float, port: Int) -> Unit,
+        onKey: (action: Int, keyCode: Int, port: Int) -> Unit,
+        onPauseCombo: (() -> Unit)? = null
+    ): Boolean {
         if (event.action != MotionEvent.ACTION_MOVE) return false
         val src = event.source
         if ((src and InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK &&
@@ -359,13 +414,13 @@ object RetroHostHelper {
         val ry = deadzone(rawRy, 0.16f)
 
         if (dualShockMode) {
-            rv.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, hatX, hatY, port)
-            rv.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, lx, ly, port)
-            rv.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, rx, ry, port)
+            onMotion(GLRetroView.MOTION_SOURCE_DPAD, hatX, hatY, port)
+            onMotion(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, lx, ly, port)
+            onMotion(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, rx, ry, port)
         } else {
             val dpadX = if (hatX != 0f) hatX else lx
             val dpadY = if (hatY != 0f) hatY else ly
-            rv.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, dpadX, dpadY, port)
+            onMotion(GLRetroView.MOTION_SOURCE_DPAD, dpadX, dpadY, port)
         }
 
         val l2Val = maxOf(
@@ -376,8 +431,8 @@ object RetroHostHelper {
             event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
             event.getAxisValue(MotionEvent.AXIS_GAS)
         )
-        syncAnalogTrigger(context, rv, port, triggerL2Pressed, l2Val > 0.45f, KeyEvent.KEYCODE_BUTTON_L2, onPauseCombo)
-        syncAnalogTrigger(context, rv, port, triggerR2Pressed, r2Val > 0.45f, KeyEvent.KEYCODE_BUTTON_R2, onPauseCombo)
+        syncAnalogTrigger(context, onKey, port, triggerL2Pressed, l2Val > 0.45f, KeyEvent.KEYCODE_BUTTON_L2, onPauseCombo)
+        syncAnalogTrigger(context, onKey, port, triggerR2Pressed, r2Val > 0.45f, KeyEvent.KEYCODE_BUTTON_R2, onPauseCombo)
         return hatX != 0f || hatY != 0f || lx != 0f || ly != 0f || rx != 0f || ry != 0f || l2Val > 0.45f || r2Val > 0.45f
     }
 
@@ -385,7 +440,7 @@ object RetroHostHelper {
 
     private fun syncAnalogTrigger(
         context: Context,
-        retroView: GLRetroView,
+        onKey: (action: Int, keyCode: Int, port: Int) -> Unit,
         port: Int,
         stateArr: BooleanArray,
         nowPressed: Boolean,
@@ -401,7 +456,7 @@ object RetroHostHelper {
             if (nowPressed) onPauseCombo?.invoke()
             return
         }
-        retroView.sendKeyEvent(if (nowPressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, resolved, port)
+        onKey(if (nowPressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, resolved, port)
     }
 
     data class DarkMenuOption(

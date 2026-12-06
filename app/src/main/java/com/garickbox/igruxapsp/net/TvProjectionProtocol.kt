@@ -47,6 +47,18 @@ data class RemotePadFrame(
     val r2: Float
 )
 
+data class MirrorStreamSession(
+    val title: String,
+    val width: Int,
+    val height: Int,
+    val fps: Int,
+    val hasAudio: Boolean,
+    val sampleRate: Int,
+    val channels: Int,
+    val socket: Socket,
+    val input: DataInputStream
+)
+
 object TvProjectionProtocol {
 
     const val NSD_SERVICE_TYPE = "_igruxapsp._tcp."
@@ -55,9 +67,15 @@ object TvProjectionProtocol {
     const val UDP_INPUT_PORT = 45936
     const val UDP_DISCOVERY_PORT = 45937
     private const val STREAM_MAGIC = 0x50535831
+    private const val MIRROR_MAGIC = 0x50534D56
     private const val INPUT_MAGIC = 0x50534453
     private const val DISCOVERY_REQ = "IGRUXA_PSP_FIND_TV"
     private const val DISCOVERY_ACK_PREFIX = "IGRUXA_PSP_TV_HERE|"
+
+    const val PKT_VIDEO_CONFIG: Byte = 1
+    const val PKT_VIDEO_FRAME: Byte = 2
+    const val PKT_AUDIO_PCM: Byte = 3
+    const val PKT_STOP: Byte = 4
 
     fun getLocalIpv4Address(): String? {
         return runCatching {
@@ -170,6 +188,40 @@ object TvProjectionProtocol {
         return found.values.toList()
     }
 
+    fun openMirrorHandshake(
+        host: String,
+        port: Int = TCP_GAME_PORT,
+        title: String,
+        width: Int,
+        height: Int,
+        fps: Int,
+        hasAudio: Boolean,
+        sampleRate: Int = 44100,
+        channels: Int = 2
+    ): Pair<Socket, DataOutputStream> {
+        val sock = Socket()
+        sock.connect(java.net.InetSocketAddress(host, port), 8000)
+        sock.tcpNoDelay = true
+        sock.soTimeout = 15000
+        sock.sendBufferSize = 128 * 1024
+        val out = DataOutputStream(BufferedOutputStream(sock.getOutputStream(), 32768))
+        out.writeInt(MIRROR_MAGIC)
+        out.writeUTF(title)
+        out.writeInt(width)
+        out.writeInt(height)
+        out.writeInt(fps)
+        out.writeBoolean(hasAudio)
+        out.writeInt(sampleRate)
+        out.writeInt(channels)
+        out.flush()
+        val ack = DataInputStream(sock.getInputStream()).readUTF()
+        if (ack != "OK") {
+            runCatching { sock.close() }
+            error("ТВ отклонил стрим: $ack")
+        }
+        return sock to out
+    }
+
     fun streamGameToTv(
         host: String,
         port: Int = TCP_GAME_PORT,
@@ -229,7 +281,8 @@ object TvProjectionProtocol {
         destDir: File,
         running: AtomicBoolean,
         onStatus: (String) -> Unit,
-        onGameReceived: (TvStreamTransfer) -> Unit
+        onGameReceived: (TvStreamTransfer) -> Unit,
+        onMirrorStreamConnected: ((MirrorStreamSession) -> Unit)? = null
     ): ServerSocket {
         val server = ServerSocket(TCP_GAME_PORT)
         val t = Thread {
@@ -237,8 +290,8 @@ object TvProjectionProtocol {
                 try {
                     val client = server.accept()
                     Thread {
-                        handleIncomingTransfer(client, destDir, onStatus, onGameReceived)
-                    }.start()
+                        handleIncomingConnection(client, destDir, onStatus, onGameReceived, onMirrorStreamConnected)
+                    }.apply { isDaemon = true }.start()
                 } catch (_: Exception) {
                 }
             }
@@ -248,16 +301,48 @@ object TvProjectionProtocol {
         return server
     }
 
-    private fun handleIncomingTransfer(
+    private fun handleIncomingConnection(
         client: Socket,
         destDir: File,
         onStatus: (String) -> Unit,
-        onGameReceived: (TvStreamTransfer) -> Unit
+        onGameReceived: (TvStreamTransfer) -> Unit,
+        onMirrorStreamConnected: ((MirrorStreamSession) -> Unit)?
     ) {
+        var transferOwnershipToMirror = false
         try {
+            client.tcpNoDelay = true
             client.soTimeout = 30000
             val inp = DataInputStream(BufferedInputStream(client.getInputStream(), 65536))
             val magic = inp.readInt()
+            if (magic == MIRROR_MAGIC) {
+                if (onMirrorStreamConnected == null) error("Приём стрима не поддерживается")
+                val title = inp.readUTF()
+                val width = inp.readInt().coerceIn(320, 1920)
+                val height = inp.readInt().coerceIn(240, 1080)
+                val fps = inp.readInt().coerceIn(24, 120)
+                val hasAudio = inp.readBoolean()
+                val sampleRate = inp.readInt().coerceIn(16000, 96000)
+                val channels = inp.readInt().coerceIn(1, 2)
+                DataOutputStream(client.getOutputStream()).apply {
+                    writeUTF("OK")
+                    flush()
+                }
+                transferOwnershipToMirror = true
+                onMirrorStreamConnected(
+                    MirrorStreamSession(
+                        title = title,
+                        width = width,
+                        height = height,
+                        fps = fps,
+                        hasAudio = hasAudio,
+                        sampleRate = sampleRate,
+                        channels = channels,
+                        socket = client,
+                        input = inp
+                    )
+                )
+                return
+            }
             if (magic != STREAM_MAGIC) error("Неизвестный протокол")
             val romId = inp.readUTF()
             val title = inp.readUTF()
@@ -312,7 +397,9 @@ object TvProjectionProtocol {
         } catch (t: Throwable) {
             onStatus("Ошибка приёма: ${t.message}")
         } finally {
-            runCatching { client.close() }
+            if (!transferOwnershipToMirror) {
+                runCatching { client.close() }
+            }
         }
     }
 
