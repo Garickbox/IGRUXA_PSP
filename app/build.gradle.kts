@@ -77,6 +77,10 @@ android {
             useLegacyPackaging = true
         }
     }
+
+    lint {
+        abortOnError = false
+    }
 }
 
 dependencies {

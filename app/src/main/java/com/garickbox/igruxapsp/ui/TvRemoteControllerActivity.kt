@@ -127,8 +127,8 @@ class TvRemoteControllerActivity : AppCompatActivity() {
                     accentHex = UiKit.PS_INDIGO,
                     options = listOf(
                         RetroHostHelper.DarkMenuOption("Продолжить управление", accentHex = UiKit.EMERALD) {},
-                        RetroHostHelper.DarkMenuOption(if (editMode) "Сохранить кнопки" else "Передвинуть кнопки") {
-                            editMode = !editMode
+                        RetroHostHelper.DarkMenuOption(if (touchPad.editMode) "Сохранить кнопки" else "Передвинуть кнопки") {
+                            touchPad.editMode = !touchPad.editMode
                         },
                         RetroHostHelper.DarkMenuOption("Отключиться от ТВ", accentHex = UiKit.CORAL_RED) {
                             finish()

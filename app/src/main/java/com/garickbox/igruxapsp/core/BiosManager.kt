@@ -306,7 +306,7 @@ object BiosManager {
             if (code !in 200..299) {
                 error("HTTP $code при загрузке BIOS")
             }
-            val total = conn.contentLengthLong
+            val total = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: conn.contentLength.toLong()
             val maxBytes = 16L * 1024L * 1024L
             if (total > maxBytes) error("Файл слишком большой для BIOS (>16 МБ)")
             val bytes = conn.inputStream.use { input -> readBounded(input, total, maxBytes, onProgress) }

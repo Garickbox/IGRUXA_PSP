@@ -189,7 +189,7 @@ object GameCatalogClient {
             if (code !in 200..299) error("HTTP $code при скачивании")
 
             val resolvedName = extractFileName(conn, url, suggestedName)
-            val total = conn.contentLengthLong
+            val total = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: conn.contentLength.toLong()
             val tmpDir = File(context.cacheDir, "dl_tmp").apply { mkdirs() }
             val outFile = File(tmpDir, "dl_${System.currentTimeMillis()}_$resolvedName")
 

@@ -192,9 +192,11 @@ class TvReceiverActivity : AppCompatActivity() {
         if (menuOpen) return
         menuOpen = true
         val rom = activeRom
+        var openingSubDialog = false
         val opts = listOf(
             RetroHostHelper.DarkMenuOption("Продолжить игру", accentHex = UiKit.EMERALD) {},
             RetroHostHelper.DarkMenuOption("Графика 2× NEON HD / Шейдеры", accentHex = UiKit.PS_BLUE) {
+                openingSubDialog = true
                 RetroHostHelper.showShaderPickerDialog(
                     context = this,
                     title = "Графика на ТВ",
@@ -203,7 +205,6 @@ class TvReceiverActivity : AppCompatActivity() {
                     onChosen = { RetroHostHelper.applyShaderPreset(retroView, it) },
                     onDismiss = { menuOpen = false }
                 )
-                return@DarkMenuOption
             },
             RetroHostHelper.DarkMenuOption("Выйти в режим ожидания ТВ", accentHex = UiKit.CORAL_RED) {
                 retroView?.let {
@@ -220,7 +221,7 @@ class TvReceiverActivity : AppCompatActivity() {
             title = rom?.title ?: "IGRUXA PSP TV",
             accentHex = UiKit.PS_INDIGO,
             options = opts,
-            onDismiss = { menuOpen = false }
+            onDismiss = { if (!openingSubDialog) menuOpen = false }
         )
     }
 

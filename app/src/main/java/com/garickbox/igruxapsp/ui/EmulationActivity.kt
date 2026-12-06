@@ -257,6 +257,7 @@ class EmulationActivity : AppCompatActivity() {
         val disks = runCatching { rv?.getAvailableDisks() ?: 1 }.getOrDefault(1)
         val curDisk = runCatching { (rv?.getCurrentDisk() ?: 0) + 1 }.getOrDefault(1)
 
+        var openingSubDialog = false
         val opts = mutableListOf<RetroHostHelper.DarkMenuOption>()
         opts.add(RetroHostHelper.DarkMenuOption("Продолжить игру", accentHex = UiKit.EMERALD) {})
 
@@ -267,6 +268,7 @@ class EmulationActivity : AppCompatActivity() {
                     subtitle = "Для многодисковых игр (.m3u)",
                     accentHex = UiKit.AMBER
                 ) {
+                    openingSubDialog = true
                     showDiscPicker(disks, curDisk)
                 }
             )
@@ -287,6 +289,7 @@ class EmulationActivity : AppCompatActivity() {
                 subtitle = "2× NEON HD + CRT / CUT3 / Sharp",
                 accentHex = UiKit.PS_BLUE
             ) {
+                openingSubDialog = true
                 RetroHostHelper.showShaderPickerDialog(
                     context = this,
                     title = "Графика и 2× NEON HD",
@@ -299,7 +302,6 @@ class EmulationActivity : AppCompatActivity() {
                     },
                     onDismiss = { menuOpen = false }
                 )
-                return@DarkMenuOption
             }
         )
 
@@ -382,7 +384,7 @@ class EmulationActivity : AppCompatActivity() {
             subtitle = "$biosText · ${shaderPreset.label}",
             accentHex = UiKit.PS_BLUE,
             options = opts,
-            onDismiss = { menuOpen = false }
+            onDismiss = { if (!openingSubDialog) menuOpen = false }
         )
     }
 
@@ -400,7 +402,8 @@ class EmulationActivity : AppCompatActivity() {
             context = this,
             title = "Смена диска PS1",
             accentHex = UiKit.AMBER,
-            options = opts
+            options = opts,
+            onDismiss = { menuOpen = false }
         )
     }
 

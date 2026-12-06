@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
             background = UiKit.makeKeyDrawable(context, UiKit.SURFACE_KEY_ALT, UiKit.BORDER_SUBTLE, 6)
         }
         header.addView(gamepadStatusBadge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = UiKit.dp(context, 6)
+            marginEnd = UiKit.dp(this@MainActivity, 6)
         })
 
         biosStatusBtn = UiKit.makeHardwareButton(
@@ -178,7 +178,7 @@ class MainActivity : AppCompatActivity() {
         tabTv = UiKit.makeHardwareButton(this, "РЕЖИМ ТВ", textSizeSp = 12f).apply {
             setOnClickListener { selectTab(2) }
         }
-        val gap = UiKit.dp(context, 6)
+        val gap = UiKit.dp(this, 6)
         tabs.addView(tabLibrary, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = gap })
         tabs.addView(tabCatalog, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = gap })
         tabs.addView(tabTv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -265,7 +265,7 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener { showCustomRepoDialog() }
             },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = UiKit.dp(context, 6)
+                marginEnd = UiKit.dp(this@MainActivity, 6)
             }
         )
         topRow.addView(
@@ -327,7 +327,7 @@ class MainActivity : AppCompatActivity() {
         catalogProgressBox.addView(catalogProgressText)
         catalogProgressBox.addView(catalogProgressBar)
         sec.addView(catalogProgressBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = UiKit.dp(context, 8)
+            bottomMargin = UiKit.dp(this@MainActivity, 8)
         })
 
         catalogRecycler = RecyclerView(this).apply { layoutManager = LinearLayoutManager(this@MainActivity) }
@@ -668,7 +668,7 @@ class MainActivity : AppCompatActivity() {
             UiKit.makeHardwareButton(this, "Отмена", UiKit.SURFACE_KEY_ALT, UiKit.BORDER_SUBTLE, UiKit.TEXT_MUTED).apply {
                 setOnClickListener { dialog.dismiss() }
             },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = UiKit.dp(context, 8) }
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = UiKit.dp(this@MainActivity, 8) }
         )
         row.addView(
             UiKit.makeHardwareButton(this, "Применить", "#172554", UiKit.PS_BLUE).apply {
