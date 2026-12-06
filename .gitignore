@@ -1,0 +1,12 @@
+.gradle/
+.idea/
+local.properties
+*.iml
+app/build/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.jks
+app/src/main/jniLibs/
+IGRUXA_PSP.apk

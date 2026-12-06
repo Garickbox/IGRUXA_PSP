@@ -1,0 +1,135 @@
+name: Build Signed IGRUXA_PSP APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download PCSX-ReARMed Libretro Core (arm64-v8a & armeabi-v7a)
+        run: |
+          set -euo pipefail
+          BASE_URL="https://buildbot.libretro.com/nightly/android/latest"
+          TMP_DIR="$(mktemp -d)"
+          for ABI in arm64-v8a armeabi-v7a; do
+            OUT_DIR="app/src/main/jniLibs/${ABI}"
+            mkdir -p "$OUT_DIR"
+            ZIP_FILE="${TMP_DIR}/pcsx_rearmed_${ABI}.zip"
+            echo "Fetching ${BASE_URL}/${ABI}/pcsx_rearmed_libretro_android.so.zip"
+            curl -fL --retry 3 "${BASE_URL}/${ABI}/pcsx_rearmed_libretro_android.so.zip" -o "$ZIP_FILE"
+            unzip -o "$ZIP_FILE" -d "$TMP_DIR/${ABI}" >/dev/null
+            SO_FOUND="$(find "$TMP_DIR/${ABI}" -type f -name '*.so' | head -n1)"
+            if [ -z "$SO_FOUND" ] || [ ! -s "$SO_FOUND" ]; then
+              echo "ERROR: pcsx_rearmed .so missing for $ABI" >&2
+              exit 1
+            fi
+            cp "$SO_FOUND" "${OUT_DIR}/libpcsx_rearmed.so"
+            ls -lh "${OUT_DIR}/libpcsx_rearmed.so"
+          done
+          rm -rf "$TMP_DIR"
+
+      - name: Prepare Release Keystore (Signed from Start)
+        env:
+          KEYSTORE_B64: ${{ secrets.IGRUXA_PSP_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.IGRUXA_PSP_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.IGRUXA_PSP_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.IGRUXA_PSP_KEY_PASS }}
+        run: |
+          set -euo pipefail
+          KS_DEFAULT="app/igruxa_psp_release.keystore"
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASS:-}" ] && [ -n "${KEY_ALIAS:-}" ]; then
+            echo "Using persistent release keystore from GitHub Secrets"
+            KS_SEC="${RUNNER_TEMP}/igruxa_psp_secret.keystore"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS_SEC"
+            echo "IGRUXA_PSP_KEYSTORE_PATH=$KS_SEC" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEY_PASS=${KEY_PASS:-$KEYSTORE_PASS}" >> "$GITHUB_ENV"
+          elif [ -f "$KS_DEFAULT" ]; then
+            echo "Using committed project keystore: $KS_DEFAULT"
+            echo "IGRUXA_PSP_KEYSTORE_PATH=$PWD/$KS_DEFAULT" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEYSTORE_PASS=igruxa-psp-release-key" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEY_ALIAS=igruxapsp" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEY_PASS=igruxa-psp-release-key" >> "$GITHUB_ENV"
+          else
+            echo "Generating CI PKCS12 release keystore"
+            CI_PASS="igruxa-psp-release-key"
+            keytool -genkeypair -v \
+              -keystore "$KS_DEFAULT" \
+              -storetype PKCS12 \
+              -storepass "$CI_PASS" \
+              -keypass "$CI_PASS" \
+              -alias igruxapsp \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=IGRUXA_PSP, OU=Emulator, O=Garickbox, L=Home, ST=RU, C=RU"
+            echo "IGRUXA_PSP_KEYSTORE_PATH=$PWD/$KS_DEFAULT" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEYSTORE_PASS=$CI_PASS" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEY_ALIAS=igruxapsp" >> "$GITHUB_ENV"
+            echo "IGRUXA_PSP_KEY_PASS=$CI_PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Signed Release APK
+        run: |
+          VC=$((1 + ${{ github.run_number }}))
+          VN="1.0.${{ github.run_number }}"
+          gradle assembleRelease -PversionCode="$VC" -PversionName="$VN" --no-daemon --stacktrace
+
+      - name: Verify Signature and Prepare IGRUXA_PSP.apk
+        run: |
+          set -euo pipefail
+          APK_IN="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_IN" ]; then
+            echo "ERROR: Signed release APK not found at $APK_IN" >&2
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          cp "$APK_IN" IGRUXA_PSP.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1 || true)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs IGRUXA_PSP.apk
+          fi
+          ls -lh IGRUXA_PSP.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IGRUXA_PSP-APK
+          path: IGRUXA_PSP.apk
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: IGRUXA_PSP v1.0.${{ github.run_number }} (Signed PS1 Release)
+          files: IGRUXA_PSP.apk
+          body: |
+            Подписанная Release-сборка **IGRUXA_PSP** (PlayStation 1 / PSX).
+            - Ядро: `pcsx_rearmed` (ARM NEON Dynarec + встроенное 2× HD Enhanced Resolution)
+            - Автоматическая настройка BIOS (`BiosManager`: встроенный HLE + авто-определение и импорт `scph5501.bin`/`scph5500.bin`/`scph5502.bin`/`psxonpsp660.bin` из `.bin`/`.zip`/URL/GitHub Releases)
+            - Умный загрузчик образов (`.chd`, `.pbp`, `.cue+.bin`, `.iso`, `.m3u`, `.zip`, смена дисков, авто-`.cue`)
+            - DualShock на экране и Bluetooth/USB геймпады + стриминг и проекция на Android TV по Wi-Fi

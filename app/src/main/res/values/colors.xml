@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="igruxa_bg">#080A10</color>
+    <color name="igruxa_surface">#121623</color>
+    <color name="igruxa_accent">#4F46E5</color>
+    <color name="igruxa_ps_blue">#3B82F6</color>
+</resources>

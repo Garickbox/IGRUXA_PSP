@@ -1,0 +1,2 @@
+-keep class com.swordfish.libretrodroid.** { *; }
+-dontwarn com.swordfish.libretrodroid.**

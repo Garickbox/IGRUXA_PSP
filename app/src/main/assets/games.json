@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "title": "IGRUXA_PSP Catalog",
+  "description": "Каталог игр PS1 и BIOS (автоматически подхватывает .chd/.pbp/.zip и scph*.bin из GitHub Releases)",
+  "games": []
+}
